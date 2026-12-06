@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
-import {createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
+import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
+import {fsyncSync, fstatSync, openSync, readFileSync, writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {parseMapsUrl} from './public/maps.mjs';
 import {GoogleApiError, resolvePlace, routeMatrix, waypoint} from './server-maps.mjs';
@@ -25,11 +26,21 @@ const secure = origin.protocol === 'https:';
 const cookieName = secure ? '__Host-flat-scout-invite' : 'flat-scout-invite';
 const sessionAge = 365 * 24 * 60 * 60;
 const signature = value => createHmac('sha256', key).update(value).digest('hex');
-const scope = signature(JSON.stringify([...new Set(codes)].sort()));
-const codeHashes = [...new Set(codes)].map(code => signature('invite:' + code));
-const sessionSignature = session => signature('session:' + origin.origin + ':' + scope + ':' + session);
+const uniqueCodes = [...new Set(codes)].sort();
+const scope = signature(JSON.stringify(uniqueCodes));
+const codeHashes = uniqueCodes.map(code => signature('invite:' + code));
+const legacySessionSignature = session => signature('session:' + origin.origin + ':' + scope + ':' + session);
+const sessionSignature = session => signature('session-v2:' + origin.origin + ':' + session);
 const sameHash = (left, right) => timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
 const invite = await readFile(new URL('./invite.html', import.meta.url), 'utf8');
+const redeemedFile = openSync(process.env.REDEEMED_INVITES_FILE || new URL('./redeemed-invites.txt', import.meta.url), 'a+', 0o600);
+if (!fstatSync(redeemedFile).isFile()) throw new Error('The redeemed invites path must be a regular file.');
+const redeemedText = readFileSync(redeemedFile, 'utf8');
+if (!/^(?:[0-9a-f]{64}\n)*$/.test(redeemedText)) {
+  throw new Error('The redeemed invites file is invalid. Restore it from a backup before starting Flat Scout.');
+}
+const redeemedCodes = new Set(redeemedText.split('\n').filter(Boolean));
+let redemptionWriteFailed = false;
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -45,7 +56,8 @@ function hasSession(request) {
   const cookie = cookies.find(entry => entry.startsWith(cookieName + '='));
   const token = cookie?.slice(cookieName.length + 1);
   const parts = token?.match(/^((\d{1,12})\.[a-f0-9]{32})\.([a-f0-9]{64})$/);
-  return Boolean(parts && Number(parts[2]) > Date.now() / 1000 && sameHash(parts[3], sessionSignature(parts[1])));
+  return Boolean(parts && Number(parts[2]) > Date.now() / 1000 &&
+    (sameHash(parts[3], sessionSignature(parts[1])) || sameHash(parts[3], legacySessionSignature(parts[1]))));
 }
 
 function redirect(response, location) {
@@ -120,6 +132,21 @@ async function unlock(request, response) {
   for (const hash of codeHashes) matches |= Number(sameHash(candidate, hash));
   if (!matches) return showInvite(response, 401, 'That invite code is incorrect.');
 
+  const digest = createHash('sha256').update(submitted).digest('hex');
+  if (redeemedCodes.has(digest)) return showInvite(response, 409, 'This invite code has already been used.');
+  if (redemptionWriteFailed) {
+    return showInvite(response, 503, 'Invite redemption storage is unavailable. Contact the site owner.');
+  }
+  // Keep the check, durable write, and in-memory update synchronous in this server process.
+  try {
+    writeFileSync(redeemedFile, digest + '\n');
+    fsyncSync(redeemedFile);
+    redeemedCodes.add(digest);
+  } catch (error) {
+    redemptionWriteFailed = true;
+    console.error('Could not persist an invite redemption:', error.code ?? error.name);
+    return showInvite(response, 503, 'Invite redemption storage is unavailable. Contact the site owner.');
+  }
   attempts.delete(ip);
   setSession(response);
   redirect(response, '/');

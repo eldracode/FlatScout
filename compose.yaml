@@ -6,6 +6,13 @@ services:
       MAPS_API_KEY: ${MAPS_API_KEY:?Set MAPS_API_KEY in .env}
       INVITE_CODES: ${INVITE_CODES:?Set INVITE_CODES in .env}
       APP_ORIGIN: ${APP_ORIGIN:-}
+      REDEEMED_INVITES_FILE: /app/redeemed-invites.txt
+    volumes:
+      - type: bind
+        source: ./redeemed-invites.txt
+        target: /app/redeemed-invites.txt
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:8765:8765"
     healthcheck:
