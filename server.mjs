@@ -13,7 +13,7 @@ if (!key || !codes.length || codes.some(code => code.length > 200)) {
 
 const port = Number(process.env.PORT ?? 8765);
 const host = process.env.HOST ?? '127.0.0.1';
-const configuredOrigin = process.env.APP_ORIGIN;
+const configuredOrigin = process.env.APP_ORIGIN?.trim() || undefined;
 const loopbackNames = ['127.0.0.1', 'localhost', '[::1]'];
 const origin = new URL(configuredOrigin ?? ('http://127.0.0.1:' + port));
 if (origin.protocol !== 'https:' &&

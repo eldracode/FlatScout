@@ -1,0 +1,20 @@
+services:
+  flat-scout:
+    build: .
+    restart: unless-stopped
+    environment:
+      MAPS_API_KEY: ${MAPS_API_KEY:?Set MAPS_API_KEY in .env}
+      INVITE_CODES: ${INVITE_CODES:?Set INVITE_CODES in .env}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    ports:
+      - "127.0.0.1:8765:8765"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8765/invite').then(response => { if (!response.ok) process.exitCode = 1 }, () => { process.exitCode = 1 })"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

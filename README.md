@@ -21,6 +21,21 @@ Open http://127.0.0.1:8765 or http://localhost:8765. If you set `APP_ORIGIN`, us
 
 For phone access, run the Node server behind HTTPS and set `APP_ORIGIN` to the exact HTTPS address, including the port if applicable. Terminate TLS at the reverse proxy and point it at the Node server. Keep the Node port private. Serve every app path through the Node server so access checks apply to pages and API calls.
 
+## Deploy with Docker Compose
+
+1. Copy the project to your server. Create a local `.env` from `.env.example` and set `MAPS_API_KEY`, `INVITE_CODES`, and `APP_ORIGIN=https://flat-scout.example.com` using your real HTTPS address.
+2. From the `flat-scout` directory, run:
+
+   ```sh
+   docker compose config --quiet
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+3. Configure the HTTPS reverse proxy on the host to forward every path to `http://127.0.0.1:8765` and preserve the original `Host` header. Open your public HTTPS address and enter an invite code.
+
+Compose publishes the port on the host’s loopback interface. The API key and invite codes enter the container at runtime. No volume is required because flats and places are stored in the browser. Export a backup before switching from your local URL to the server domain, then import it at the new address.
+
 ## Connect Google Maps
 
 1. In a billing-enabled Google Cloud project, enable Routes API.
