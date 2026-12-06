@@ -28,6 +28,7 @@
           <label>Flat name <input id="flat-name" maxlength="100" placeholder="e.g. Maple Apartments"></label>
           <label>Flat location <input id="origin" required maxlength="300" placeholder="Street address or coordinates"></label>
           <button class="secondary location" id="locate" type="button"><span aria-hidden="true">◎</span> Use my current location</button>
+          <p class="muted" id="location-status" role="status" aria-live="polite" hidden></p>
           <button class="primary" id="calculate" type="submit">Calculate commutes</button>
           <button class="secondary" id="save" type="button">Save flat</button>
         </form>

@@ -46,6 +46,10 @@ Compose publishes the port on the host’s loopback interface. The API key and i
 
 Flats and places are stored in the browser. Export a backup before switching from your local URL to the server domain, then import it at the new address.
 
+### Phone location
+
+Open the public HTTPS URL directly in your phone’s browser, turn on location services, and allow location access for the site when prompted. If Nginx sets a `Permissions-Policy` header, leave out its `geolocation` directive or set it to `geolocation=(self)`. The upstream proxy connection to `127.0.0.1` can use HTTP.
+
 ## Connect Google Maps
 
 1. In a billing-enabled Google Cloud project, enable Routes API.

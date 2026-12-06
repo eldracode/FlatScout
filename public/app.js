@@ -12,6 +12,8 @@ const placeMinutes = byId('place-minutes');
 const savePlace = byId('save-place');
 const settingsDialog = byId('settings-dialog');
 const calculate = byId('calculate');
+const locate = byId('locate');
+const locationStatus = byId('location-status');
 const status = byId('status');
 const backupFile = byId('backup-file');
 const storageError = byId('storage-error');
@@ -20,6 +22,7 @@ let selectedFlat = null;
 let editingPlace = null;
 let placeRequest;
 let requestId = 0;
+let locationRequestId = 0;
 let notification;
 
 function element(tag, content, className) {
@@ -147,6 +150,7 @@ function resetFlat() {
   selectedFlat = null;
   nameInput.value = '';
   origin.value = '';
+  clearLocationStatus();
   clearResults();
   render();
   origin.focus();
@@ -156,6 +160,7 @@ function openFlat(flat) {
   selectedFlat = flat;
   nameInput.value = flat.name;
   origin.value = flat.origin;
+  clearLocationStatus();
   clearResults();
   render();
   nameInput.focus();
@@ -321,22 +326,69 @@ byId('flat-form').addEventListener('submit', async event => {
   }
 });
 
-byId('locate').addEventListener('click', () => {
-  if (!navigator.geolocation) return notify('Location is unavailable. Enter the flat’s address.');
-  const locate = byId('locate');
+function showLocationStatus(message) {
+  locationStatus.textContent = message;
+  locationStatus.hidden = !message;
+}
+
+function clearLocationStatus() {
+  locationRequestId += 1;
+  locate.disabled = false;
+  showLocationStatus('');
+}
+
+function getPosition(geolocation, enableHighAccuracy) {
+  return new Promise((resolve, reject) => {
+    geolocation.getCurrentPosition(resolve, reject, {enableHighAccuracy, timeout: 15000, maximumAge: 0});
+  });
+}
+
+function locationErrorMessage(error) {
+  if (error.code === 1 || error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+    return 'Location access was denied. Allow location for this site in your browser and check that your phone’s location services are on.';
+  }
+  if (error.code === 3) {
+    return 'Your phone took too long to find its location. Try again near a window or outdoors, or enter the address.';
+  }
+  return 'Your phone couldn’t determine its location. Check that location services are on, or enter the address.';
+}
+
+locate.addEventListener('click', async () => {
+  if (!window.isSecureContext) {
+    return showLocationStatus('Open the site’s HTTPS address to use your location, or enter the address.');
+  }
+  const policy = document.permissionsPolicy ?? document.featurePolicy;
+  if (policy?.allowsFeature?.('geolocation') === false) {
+    return showLocationStatus('This site blocks location access. Ask the site owner to check its Permissions-Policy header, or enter the address.');
+  }
+  const geolocation = navigator.geolocation;
+  if (!geolocation) return showLocationStatus('Location access is unavailable in this browser. Enter the address.');
+
+  const id = ++locationRequestId;
   locate.disabled = true;
-  const startingOrigin = origin.value;
-  const startingFlat = selectedFlat;
-  navigator.geolocation.getCurrentPosition(({coords}) => {
-    locate.disabled = false;
-    if (startingOrigin !== origin.value || startingFlat !== selectedFlat) return;
-    origin.value = coords.latitude.toFixed(6) + ', ' + coords.longitude.toFixed(6);
+  showLocationStatus('Finding your location…');
+  try {
+    let position;
+    try {
+      position = await getPosition(geolocation, true);
+    } catch (error) {
+      if (id !== locationRequestId) return;
+      if (error.code !== 2 && error.code !== 3) throw error;
+      showLocationStatus('Still looking. Trying standard location accuracy…');
+      position = await getPosition(geolocation, false);
+    }
+    if (id !== locationRequestId) return;
+    const {latitude, longitude, accuracy} = position.coords;
+    origin.value = latitude.toFixed(6) + ', ' + longitude.toFixed(6);
     clearResults();
-    notify('Current location added.');
-  }, () => {
-    locate.disabled = false;
-    notify('Could not get your location. Check permissions or enter the address.');
-  }, {enableHighAccuracy: true, timeout: 12000});
+    showLocationStatus(accuracy > 100
+      ? 'Approximate location added (within about ' + Math.round(accuracy) + ' m). Check that it matches the flat.'
+      : 'Current location added.');
+  } catch (error) {
+    if (id === locationRequestId) showLocationStatus(locationErrorMessage(error));
+  } finally {
+    if (id === locationRequestId) locate.disabled = false;
+  }
 });
 
 byId('export').addEventListener('click', () => {
@@ -377,7 +429,10 @@ backupFile.addEventListener('change', async () => {
 byId('settings').addEventListener('click', openSettings);
 byId('backup-link').addEventListener('click', openSettings);
 byId('add').addEventListener('click', () => openPlace(null));
-origin.addEventListener('input', clearResults);
+origin.addEventListener('input', () => {
+  clearLocationStatus();
+  clearResults();
+});
 for (const control of document.querySelectorAll('[data-close]')) {
   control.addEventListener('click', () => control.closest('dialog').close());
 }
