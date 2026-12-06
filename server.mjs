@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
-import {fsyncSync, fstatSync, openSync, readFileSync, writeFileSync} from 'node:fs';
+import {constants as fsFlags, fsyncSync, fstatSync, openSync, readFileSync, writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {parseMapsUrl} from './public/maps.mjs';
 import {GoogleApiError, resolvePlace, routeMatrix, waypoint} from './server-maps.mjs';
@@ -33,7 +33,16 @@ const legacySessionSignature = session => signature('session:' + origin.origin +
 const sessionSignature = session => signature('session-v2:' + origin.origin + ':' + session);
 const sameHash = (left, right) => timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
 const invite = await readFile(new URL('./invite.html', import.meta.url), 'utf8');
-const redeemedFile = openSync(process.env.REDEEMED_INVITES_FILE || new URL('./redeemed-invites.txt', import.meta.url), 'a+', 0o600);
+const configuredRedeemedPath = process.env.REDEEMED_INVITES_FILE;
+const redeemedPath = configuredRedeemedPath || new URL('./redeemed-invites.txt', import.meta.url);
+const redeemedOpenFlags = fsFlags.O_RDWR | fsFlags.O_APPEND | (configuredRedeemedPath ? 0 : fsFlags.O_CREAT);
+let redeemedFile;
+try {
+  redeemedFile = openSync(redeemedPath, redeemedOpenFlags, 0o600);
+} catch (error) {
+  throw new Error('Cannot open the invite redemption file for writing at ' + redeemedPath +
+    '. Check that the host file is mounted and writable (' + error.code + ').', {cause: error});
+}
 if (!fstatSync(redeemedFile).isFile()) throw new Error('The redeemed invites path must be a regular file.');
 const redeemedText = readFileSync(redeemedFile, 'utf8');
 if (!/^(?:[0-9a-f]{64}\n)*$/.test(redeemedText)) {
@@ -77,7 +86,8 @@ function setSession(response) {
   const expires = Math.floor(Date.now() / 1000) + sessionAge;
   const session = expires + '.' + randomBytes(16).toString('hex');
   const token = session + '.' + sessionSignature(session);
-  const flags = '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + sessionAge + (secure ? '; Secure' : '');
+  const flags = '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + sessionAge +
+    '; Expires=' + new Date(expires * 1000).toUTCString() + (secure ? '; Secure' : '');
   response.setHeader('Set-Cookie', cookieName + '=' + token + flags);
 }
 
@@ -242,4 +252,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, host, () => console.log('Flat Scout is ready at ' + origin.origin));
+server.listen(port, host, () => {
+  console.log('Flat Scout is ready at ' + origin.origin);
+  console.log('Invite redemption file: ' + redeemedPath + ' (' + redeemedCodes.size + ' recorded)');
+});

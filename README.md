@@ -46,6 +46,23 @@ Compose publishes the port on the host’s loopback interface. The API key and i
 
 Flats and places are stored in the browser. Export a backup before switching from your local URL to the server domain, then import it at the new address.
 
+### Verify invite persistence
+
+After updating the deployment, run `docker compose up -d --build --force-recreate`. Open the same public HTTPS address in your regular browser. If the invite screen appears and you previously unlocked this browser, tap **Continue with your saved session** once to refresh the existing cookie. A browser that clears cookies on exit requires a fresh code.
+
+Only a successful redemption in a browser without a session adds a line. To verify the mounted file, record these counts before and after redeeming a fresh code:
+
+```sh
+sudo wc -l redeemed-invites.txt
+docker compose exec -T flat-scout wc -l /app/redeemed-invites.txt
+```
+
+Both counts should increase by one. If they differ, check which host file is mounted:
+
+```sh
+docker inspect "$(docker compose ps -q flat-scout)" --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+```
+
 ### Phone location
 
 Open the public HTTPS URL directly in your phone’s browser, turn on location services, and allow location access for the site when prompted. If Nginx sets a `Permissions-Policy` header, leave out its `geolocation` directive or set it to `geolocation=(self)`. The upstream proxy connection to `127.0.0.1` can use HTTP.
