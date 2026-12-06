@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="description" content="Check a flat against the places you visit most.">
+  <title>Flat Scout</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+<header class="top"><div class="shell bar">
+  <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">⌂</span>Flat Scout</a>
+  <button class="secondary settings" id="settings" type="button">Backups</button>
+</div></header>
+<main class="shell">
+  <section class="hero">
+    <div><h1>Find a flat that fits.</h1><p>Check the commute from your next flat to the places that matter.</p></div>
+    <div class="hero-art" aria-hidden="true"><span></span><i></i><b></b></div>
+  </section>
+  <p id="storage-error" class="notice warning" role="alert" hidden></p>
+  <div class="workspace">
+    <div class="stack">
+      <section class="card">
+        <h2>Check a flat</h2>
+        <form id="flat-form" class="form">
+          <label>Flat name <input id="flat-name" maxlength="100" placeholder="e.g. Maple Apartments"></label>
+          <label>Flat location <input id="origin" required maxlength="300" placeholder="Street address or coordinates"></label>
+          <button class="secondary location" id="locate" type="button"><span aria-hidden="true">◎</span> Use my current location</button>
+          <button class="primary" id="calculate" type="submit">Calculate commutes</button>
+          <button class="secondary" id="save" type="button">Save flat</button>
+        </form>
+        <p class="note" id="flat-note"></p>
+      </section>
+      <section class="card" id="results-card" hidden>
+        <div class="section-heading"><h2>Commute estimates</h2><span class="attribution">Google Maps</span></div>
+        <p class="muted" id="result-date"></p>
+        <ul class="listing" id="results"></ul>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="card">
+        <div class="section-heading"><h2>Frequent places</h2><button type="button" class="small secondary" id="add">+ Add place</button></div>
+        <ul class="listing" id="places"></ul>
+        <p class="empty" id="places-empty">Add your workplace, gym, or anywhere you visit often.</p>
+      </section>
+      <section class="card">
+        <h2>Saved flats</h2>
+        <ul class="listing" id="flats"></ul>
+        <p class="empty" id="flats-empty">Flats you save will appear here.</p>
+      </section>
+    </div>
+  </div>
+  <footer>Saved on this browser <span aria-hidden="true">·</span> <button id="backup-link" class="text-button" type="button">Manage backups</button> <span aria-hidden="true">·</span> <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy</a> <span aria-hidden="true">·</span> <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Google Maps terms</a></footer>
+</main>
+<div id="status" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="place-dialog">
+  <form id="place-form" class="form">
+    <h2 id="place-title">Add a place</h2>
+    <label>Place name <input id="place-name" required maxlength="100" placeholder="e.g. Office"></label>
+    <label>Google Maps URL <input id="place-url" type="url" required maxlength="4096" placeholder="https://maps.app.goo.gl/…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="place-url-help"></label>
+    <p class="muted" id="place-url-help">Copy a link to a single place from Google Maps.</p>
+    <fieldset class="duration">
+      <legend>Usual travel time <span class="muted">(optional)</span></legend>
+      <div class="duration-fields">
+        <label>Hours <select id="place-hours"><option value="">—</option></select></label>
+        <label>Minutes <select id="place-minutes"><option value="">—</option></select></label>
+      </div>
+      <p class="muted">Your usual time appears alongside Google’s estimate.</p>
+    </fieldset>
+    <div class="actions"><button type="button" class="secondary" data-close>Cancel</button><button id="save-place" class="primary" type="submit">Save place</button></div>
+  </form>
+</dialog>
+<dialog id="settings-dialog">
+  <div class="form">
+    <h2>Backups</h2>
+    <section class="form">
+      <p class="muted">Saved places and flats have no expiry. Keep a backup in case browser data is cleared or you switch devices. Import adds records and skips conflicting IDs.</p>
+      <div class="actions"><button id="export" class="secondary" type="button">Download backup</button><button id="import" class="secondary" type="button">Import backup</button></div>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
+    </section>
+    <button class="secondary" type="button" data-close>Done</button>
+  </div>
+</dialog>
+</body>
+</html>
