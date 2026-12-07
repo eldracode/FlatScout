@@ -286,15 +286,29 @@ function openSettings() {
 }
 
 function displayRoutes(results) {
+  const issueMessages = {
+    'location-unrecognized': 'Check the flat address and this place’s Google Maps link.',
+    'no-driving-route': 'Google Maps found no driving route between these locations.',
+    'google-route-error': 'Google Maps couldn’t calculate this route. Try again.',
+    'missing-result': 'Google Maps didn’t return a result for this place. Try again.',
+    'missing-duration': 'Google Maps returned a distance without a travel time.',
+    'no-traffic-duration': 'Drive time excludes current traffic.',
+  };
   byId('result-date').textContent = 'Driving · Checked ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
-  byId('results').replaceChildren(...results.map(({place, meters, googleMinutes}) => {
+  byId('results').replaceChildren(...results.map(({place, meters, googleMinutes, issue}) => {
     const item = element('li');
+    const label = element('div', undefined, 'row-label');
+    label.append(element('strong', place.name));
+    if (issueMessages[issue]) label.append(element('p', issueMessages[issue], 'muted'));
+    item.append(label);
     const values = element('div', undefined, 'metrics');
-    const distance = meters === null ? 'Distance unavailable' : meters < 1000 ? meters + ' m' : (meters / 1000).toFixed(1) + ' km';
-    const estimate = googleMinutes === null ? 'Estimate unavailable' : formatDuration(googleMinutes);
-    values.append(element('strong', estimate), element('p', distance, 'muted'));
+    if (googleMinutes !== null) values.append(element('strong', formatDuration(googleMinutes)));
+    if (meters !== null) {
+      const distance = meters < 1000 ? meters + ' m' : (meters / 1000).toFixed(1) + ' km';
+      values.append(element('p', distance, 'muted'));
+    }
     if (place.minutes !== null) values.append(element('p', 'Usual time · ' + formatDuration(place.minutes), 'muted'));
-    item.append(element('strong', place.name, 'row-label'), values);
+    if (values.childElementCount) item.append(values);
     return item;
   }));
   byId('results-card').hidden = false;
@@ -314,7 +328,11 @@ byId('flat-form').addEventListener('submit', async event => {
     const routes = await calculateRoutes(location, places);
     if (requestId === id) {
       displayRoutes(routes);
-      notify('Commute estimates ready.');
+      if (routes.some(route => route.googleMinutes === null)) {
+        notify('Some drive times are unavailable. Check the messages next to each place.');
+      } else {
+        notify('Commute estimates ready.');
+      }
     }
   } catch (error) {
     if (requestId === id) notify(error.message);

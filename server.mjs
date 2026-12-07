@@ -205,7 +205,24 @@ async function mapsEndpoint(path, request, response) {
   }
   const destinations = addresses.map(waypoint);
   if (destinations.includes(null)) return json(response, 400, {error: 'Check the destination addresses or coordinates.'});
-  return json(response, 200, await routeMatrix(key, originWaypoint, destinations));
+  try {
+    return json(response, 200, await routeMatrix(key, originWaypoint, destinations));
+  } catch (error) {
+    if (error instanceof GoogleApiError) {
+      console.warn('Google Routes request failed: HTTP ' + error.status);
+      if (error.status === 401 || error.status === 403) {
+        return json(response, 502, {error: 'Google denied the Routes API request. Check that the server key is allowed to use Routes API.'});
+      }
+      if (error.status === 429) {
+        return json(response, 503, {error: 'Google Routes is rate-limited. Try again in a few minutes.'});
+      }
+    } else {
+      const failure = error.name === 'TimeoutError' ? 'timeout'
+        : error instanceof SyntaxError ? 'invalid JSON' : 'connection error or invalid response';
+      console.warn('Google Routes request failed: ' + failure);
+    }
+    return json(response, 502, {error: 'Google Routes could not complete the request. Check the flat location or try again.'});
+  }
 }
 
 const server = createServer(async (request, response) => {

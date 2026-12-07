@@ -66,6 +66,7 @@ export async function calculateRoutes(origin, places) {
       place,
       meters: estimates[index].meters,
       googleMinutes: estimates[index].minutes,
+      issue: estimates[index].issue,
     })));
   }
   return results;

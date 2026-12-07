@@ -32,27 +32,55 @@ export class GoogleApiError extends Error {
   }
 }
 
+function durationMinutes(value) {
+  if (typeof value !== 'string' || !/^\d+(?:\.\d{1,9})?s$/.test(value)) return null;
+  const seconds = Number(value.slice(0, -1));
+  return Number.isFinite(seconds) ? Math.round(seconds / 60) : null;
+}
+
 export async function routeMatrix(key, origin, destinations) {
   const rows = await googlePost(key, 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
     origins: [{waypoint: origin}],
     destinations: destinations.map(destination => ({waypoint: destination})),
     travelMode: 'DRIVE',
     routingPreference: 'TRAFFIC_AWARE',
-  }, 'destinationIndex,status,condition,distanceMeters,duration');
+  }, 'destinationIndex,status,condition,distanceMeters,duration,staticDuration');
 
-  const unavailable = {meters: null, minutes: null};
-  const results = Array.from(destinations, () => unavailable);
+  if (!Array.isArray(rows)) throw new Error('Invalid route matrix response');
+  const results = destinations.map(() => ({meters: null, minutes: null, issue: 'missing-result'}));
+  const statusCodes = new Map();
   for (const row of rows) {
-    if (row.condition !== 'ROUTE_EXISTS' || row.status?.code) continue;
-    const index = row.destinationIndex ?? 0;
+    const index = row?.destinationIndex ?? 0;
+    if (!row || typeof row !== 'object') continue;
     if (!Number.isInteger(index) || index < 0 || index >= results.length) continue;
-    const duration = typeof row.duration === 'string' && /^\d+(?:\.\d+)?s$/.test(row.duration)
-      ? Number(row.duration.slice(0, -1)) : null;
+    const code = row.status?.code;
+    if (Number.isInteger(code) && code !== 0) {
+      statusCodes.set(index, code);
+      results[index].issue = code === 3 || code === 5 ? 'location-unrecognized' : 'google-route-error';
+      continue;
+    }
+    if (row.condition !== 'ROUTE_EXISTS') {
+      results[index].issue = row.condition === 'ROUTE_NOT_FOUND' ? 'no-driving-route' : 'missing-result';
+      continue;
+    }
+    const trafficMinutes = durationMinutes(row.duration);
+    const minutes = trafficMinutes ?? durationMinutes(row.staticDuration);
     results[index] = {
       meters: Number.isFinite(row.distanceMeters) ? row.distanceMeters : 0,
-      minutes: duration === null ? null : Math.round(duration / 60),
+      minutes,
     };
+    if (trafficMinutes === null) {
+      results[index].issue = minutes === null ? 'missing-duration' : 'no-traffic-duration';
+    }
   }
+  const issues = results.flatMap(({issue}, index) => issue ? [{
+    destination: index + 1,
+    issue,
+    googleStatus: statusCodes.get(index),
+  }] : []);
+  const estimates = results.filter(result => result.minutes !== null).length;
+  console.info('Google Routes: ' + estimates + '/' + results.length + ' driving estimates');
+  if (issues.length) console.warn('Google Routes destination issues:', JSON.stringify(issues));
   return results;
 }
 
