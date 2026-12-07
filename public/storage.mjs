@@ -15,7 +15,7 @@ function placeRecord(place) {
 }
 
 function flatRecord(flat) {
-  if (!flat || !string(flat.id, 100) || !string(flat.name, 100) || !string(flat.origin, 300) ||
+  if (!flat || !string(flat.id, 100) || !string(flat.name, 100) || !string(flat.origin, 4096) ||
       !string(flat.savedAt, 40) || !Number.isFinite(Date.parse(flat.savedAt)) || !Array.isArray(flat.places)) {
     throw new Error('The backup contains an invalid flat.');
   }

@@ -21,12 +21,14 @@ export function parseMapsUrl(value) {
 
   const placeId = url.searchParams.get('query_place_id') ?? url.searchParams.get('place_id');
   const query = (url.searchParams.get('query') ?? url.searchParams.get('q') ?? '').trim();
-  const pin = url.pathname.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const placePath = url.pathname.startsWith('/maps/place/');
+  const pin = placePath && (url.pathname.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) ??
+    url.pathname.match(/^\/maps\/place\/(-?\d+(?:\.\d+)?)(?:,|%2C)(?:\+|%20)*(-?\d+(?:\.\d+)?)(?:\/|$)/i));
   let waypoint = null;
   if (placeId && /^[\w-]+$/.test(placeId)) waypoint = 'places/' + placeId;
-  else if (pin && /^\/maps\/place\//.test(url.pathname)) waypoint = pin[1] + ', ' + pin[2];
+  else if (pin) waypoint = pin[1] + ', ' + pin[2];
   else if (query) waypoint = query;
-  if (waypoint?.length > 300 || (!waypoint && !/^\/maps\/place\//.test(url.pathname) && !url.searchParams.has('cid'))) {
+  if (waypoint?.length > 300 || (!waypoint && !placePath && !url.searchParams.has('cid'))) {
     throw new Error(invalid);
   }
   return {url: url.href, waypoint};
@@ -55,11 +57,12 @@ export async function resolveMapsUrl(link, signal) {
 }
 
 export async function calculateRoutes(origin, places) {
+  const start = /^https?:\/\//i.test(origin) ? await resolveMapsUrl(parseMapsUrl(origin)) : origin;
   const results = [];
   for (let offset = 0; offset < places.length; offset += 49) {
     const batch = places.slice(offset, offset + 49);
     const estimates = await post('/api/routes', {
-      origin,
+      origin: start,
       destinations: batch.map(place => place.address),
     });
     results.push(...batch.map((place, index) => ({

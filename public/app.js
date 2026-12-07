@@ -294,6 +294,12 @@ function displayRoutes(results) {
     'missing-duration': 'Google Maps returned a distance without a travel time.',
     'no-traffic-duration': 'Drive time excludes current traffic.',
   };
+  const locationHint = byId('result-location-hint');
+  const noneRecognized = results.every(route => route.issue === 'location-unrecognized');
+  locationHint.textContent = noneRecognized
+    ? 'Google Maps couldn’t recognize a location on any route. Try a link to the flat’s pin or use your current location at the flat.'
+    : '';
+  locationHint.hidden = !noneRecognized;
   byId('result-date').textContent = 'Driving · Checked ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   byId('results').replaceChildren(...results.map(({place, meters, googleMinutes, issue}) => {
     const item = element('li');

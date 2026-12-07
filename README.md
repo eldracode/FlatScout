@@ -77,6 +77,8 @@ Open the public HTTPS URL directly in your phone’s browser, turn on location s
 
 To add a frequent place, copy a Google Maps link to that place and paste it into **Add place**. Google estimates the driving time and distance for departure now. If you enter a usual travel time, it appears separately alongside the estimate. Recalculating a saved flat uses your current frequent places. If your frequent-place list is empty, the app uses the flat’s saved copy.
 
+**Flat location** accepts a Google Maps link, an address, or latitude and longitude. If every route reports an unrecognized location, try dropping a pin at the flat in Google Maps and pasting its share link, or use **Use my current location** when you’re at the flat.
+
 If a commute is missing, check the message next to that place and run `docker compose logs --tail=50 flat-scout`. A Routes request can succeed while individual destinations return errors. The log reports the result count, destination numbers within each request, and any Google status codes, without listing addresses or API keys. If Google supplies a drive time without current traffic, the app labels it on that result.
 
 ## Data and backups

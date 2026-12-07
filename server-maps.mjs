@@ -2,7 +2,8 @@ import {parseMapsUrl} from './public/maps.mjs';
 
 export function waypoint(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 300) return null;
-  if (/^places\/[\w-]+$/.test(value)) return {placeId: value.slice(7)};
+  const place = value.match(/^(?:places\/|place_id:)([\w-]+)$/);
+  if (place) return {placeId: place[1]};
   const coords = value.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
   if (!coords) return {address: value};
   const latitude = Number(coords[1]);
